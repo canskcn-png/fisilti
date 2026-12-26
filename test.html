@@ -1,0 +1,24 @@
+<!doctype html><html lang="tr" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate"><title>Test</title></head>
+<body style="font:18px system-ui;padding:16px;overflow-wrap:anywhere">
+<h2>Fısıltı testi</h2>
+<input id="m" type="email" placeholder="E-posta"> <input id="p" type="password" placeholder="Şifre"> <button id="b">Test et</button>
+<pre id="o" style="white-space:pre-wrap"></pre>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const o=document.getElementById('o'), say=t=>o.textContent+=t+'\n';
+const show=(n,r)=>say(n+': '+(r.error?'HATA - '+r.error.message:'TAMAM'+(r.data?' ('+r.data.length+')':'')));
+document.getElementById('b').onclick=async()=>{
+  o.textContent='';
+  try{
+    const sb=supabase.createClient('https://udmfzeylxnwmowxtwfcb.supabase.co','sb_publishable_pBKNwY4dtVkHanTkZ0G_fA_fslz9Ahk',{auth:{persistSession:false}});
+    const l=await sb.auth.signInWithPassword({email:document.getElementById('m').value.trim(),password:document.getElementById('p').value});
+    say('1 Giriş: '+(l.error?'HATA - '+l.error.message:'TAMAM'));
+    if(l.error)return;
+    show('2 Soruları okuma',await sb.from('docs').select('coll,id,ts').eq('coll','questions'));
+    const id='test-'+Date.now();
+    show('3 Soru yazma',await sb.from('docs').upsert({coll:'questions',id,data:{text:'Test sorusu',at:Date.now()}}));
+    show('4 Yazdığını okuma',await sb.from('docs').select('coll,id,data').eq('id',id));
+    show('5 Test sorusunu silme',await sb.from('docs').delete().eq('coll','questions').eq('id',id));
+  }catch(e){say('HATA - '+e.message)}
+};
+</script></body></html>
