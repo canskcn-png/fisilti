@@ -159,7 +159,7 @@ main>h3{margin:20px 0 4px}
 </dialog>
 </main>
 <div id="login" style="position:fixed;inset:0;z-index:50;background:var(--bg);padding:24px 16px;overflow:auto">
-<h2>Fısıltı Panosu</h2><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
+<h2>Fısıltı Panosu</h2><p><small>Sürüm 9</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
 <button id="lin">Giriş Yap</button> <button id="lup">Kayıt Ol</button> <p id="lmsg" role="status"></p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script type="text/plain" id="app">
@@ -819,7 +819,7 @@ async function poll(){
     const k=JSON.parse(localStorage.getItem('anahtar')||'null');
     if(k&&!keyDone){const {error}=await sb.from('docs').upsert({coll:'keys',id:k.pub.x,data:{}});keyDone=!error}
     const {data,error}=await sb.from('docs').select('coll,id,ts').order('ts',{ascending:false}).limit(1000);
-    if(error)return;
+    if(error){const m=q('msg');if(m)m.textContent='Sorular alınamadı: '+error.message;return}
     const alive=new Set(data.map(d=>d.coll+'/'+d.id));
     for(const key of [...cache.keys()])if(!alive.has(key))cache.delete(key);
     const need=data.filter(d=>(cache.get(d.coll+'/'+d.id)||{}).ts!==d.ts);
@@ -828,7 +828,8 @@ async function poll(){
       for(const d of res.data||[])cache.set(d.coll+'/'+d.id,d);
     }
     emit();
-  }finally{busy=false}
+  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 9): '+e.message}
+  finally{busy=false}
 }
 const db={collection:coll=>{let max=1000;const c={
   orderBy:()=>c, limit:n=>{max=n;return c},
@@ -840,7 +841,7 @@ const db={collection:coll=>{let max=1000;const c={
 let started=false;
 async function start(user){
   if(started)return;started=true;
-  if(localStorage.getItem('uid')!==user.id){localStorage.clear();localStorage.setItem('uid',user.id)}
+  if(localStorage.getItem('uid')!==user.id){Object.keys(localStorage).filter(k=>!k.startsWith('sb-')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('uid',user.id)}
   const prof=JSON.parse(localStorage.getItem('profil')||'{}');prof.u=user.id;localStorage.setItem('profil',JSON.stringify(prof));
   const mine=await sb.rpc('my_ids');
   if(mine.data){const old=JSON.parse(localStorage.getItem('benim')||'[]');localStorage.setItem('benim',JSON.stringify([...new Set([...old,...mine.data])]))}
