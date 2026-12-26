@@ -94,6 +94,8 @@ main>h3{margin:20px 0 4px}
 .menu{display:grid;grid-template-columns:1fr 1fr}
 .menu>button{width:100%;border-radius:14px;background:var(--card);padding:12px 6px;box-shadow:0 2px 8px #0001}
 #login input{width:100%;font:inherit;padding:10px;margin-top:8px;border-radius:10px}
+.seg{margin-top:8px}
+.seg button[aria-pressed=true]{outline:3px solid var(--ink)}
 </style>
 </head>
 <body>
@@ -102,7 +104,7 @@ main>h3{margin:20px 0 4px}
 <dialog id="intro" aria-label="Giriş">
 <h2>Fısıltı Panosu</h2>
 <p>Sorularınızı adınızı belirtmeden iletebilirsiniz. Sorular tüm kullanıcılara görünür ve dileyen herkes yanıtlayabilir.</p>
-<p><small>Profil görünürlüğünü etkinleştirmediğiniz sürece adınız gösterilmez ve kaydedilmez. Tam anonimlik garanti edilmez. Proje yöneticisi veritabanında paylaşımların hangi hesaptan çıktığını görebilir.</small></p>
+<p><small>Paylaşımlarınızda takma adınız görünür; gizlemek için paylaşırken “Anonim” seçeneğini seçiniz. Tam anonimlik garanti edilmez. Proje yöneticisi veritabanında paylaşımların hangi hesaptan çıktığını görebilir.</small></p>
 <p><strong>Kurallar</strong><br>Hakaret, taciz ve tehdit içeren paylaşım yapılamaz.<br>Adres, telefon ve okul bilgileri paylaşılmamalıdır.<br>Uygunsuz veya izinsiz fotoğraf yüklenemez.<br>Rahatsızlık veren kullanıcıları engelleyiniz ve şikâyet ediniz.</p>
 <button id="go">Devam Et</button>
 </dialog>
@@ -132,7 +134,7 @@ main>h3{margin:20px 0 4px}
 <input id="pf" maxlength="100" placeholder="En sevdiklerim" aria-label="En sevdiklerim">
 <p><small>Profiliniz diğer kullanıcılarca görülebilir; adres, telefon ve okul bilgisi yazmayınız.</small></p>
 <label><input type="checkbox" id="pm" style="width:auto"> Üyeler listesinde görünmek istiyorum</label><br>
-<label><input type="checkbox" id="ps" style="width:auto"> Soru ve yanıtlarımda profilim görüntülensin</label><br>
+
 <button id="psave">Kaydet</button>
 <p><label><input type="checkbox" id="shut" style="width:auto"> Üçüncü kişilerin yorumlarına kapat (tüm paylaşımlarım)</label></p>
 <button id="mymsg">✉️ Mesajlarım</button>
@@ -141,7 +143,7 @@ main>h3{margin:20px 0 4px}
 <h2 style="margin-top:20px">Sorduklarım</h2><div id="myq"></div>
 <h2 style="margin-top:20px">Cevapladıklarım</h2><div id="mya"></div>
 </dialog>
-<dialog id="view" aria-label="Profil"><div id="vp"></div><h2 id="vn"></h2><p id="vb"></p><button id="bl">Engelle</button> <textarea id="vm" rows="2" maxlength="500" placeholder="Bu kullanıcıya mesaj yazınız…" aria-label="Mesaj"></textarea><p id="vnote"></p><button id="dm">Mesaj gönder</button> <button id="friend">Arkadaş Ekle</button> <button id="follow">Takip et</button> <span id="vrep"></span> <button id="vclose">Kapat</button></dialog>
+<dialog id="view" aria-label="Profil"><div id="vp"></div><h2 id="vn"></h2><p id="vb"></p><button id="bl">Engelle</button> <textarea id="vm" rows="2" maxlength="500" placeholder="Bu kullanıcıya mesaj yazınız…" aria-label="Mesaj"></textarea><p id="vnote"></p><button id="askbtn">❓ Soru Sor</button> <button id="dm">Mesaj gönder</button> <button id="friend">Arkadaş Ekle</button> <button id="follow">Takip et</button> <span id="vrep"></span> <button id="vclose">Kapat</button></dialog>
 <input id="search" type="search" placeholder="🔍 Soru veya cevap ara" aria-label="Ara">
 <div id="tabs"></div>
 <p id="msg" role="status">Yükleniyor…</p>
@@ -154,13 +156,13 @@ main>h3{margin:20px 0 4px}
 <select id="who" aria-label="Kimler cevaplasın"><option>Herkes</option><option>Kızlar</option><option>Erkekler</option></select>
 <div id="poll"></div>
 <button type="button" id="addopt">+ Anket ekle</button>
-<button id="send">Soruyu Gönder</button>
+<p id="toline"></p><button id="send">Soruyu Gönder</button>
 <button id="close">Vazgeç</button>
 <p class="err" role="status"></p>
 </dialog>
 </main>
 <div id="login" style="position:fixed;inset:0;z-index:50;background:var(--bg);padding:24px 16px;overflow:auto">
-<h2>Fısıltı Panosu</h2><p><small>Sürüm 10</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
+<h2>Fısıltı Panosu</h2><p><small>Sürüm 16</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
 <button id="lin">Giriş Yap</button> <button id="lup">Kayıt Ol</button> <p id="lmsg" role="status"></p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script type="text/plain" id="app">
@@ -189,13 +191,14 @@ async function add(col,input,btn,extra){
   const text=input.value.trim();
   if(!text&&!input.photo)return;
   if(!prof.n){showReg();return false}
+  
   btn.disabled=true;
   let ok=false;
   try{
     const wait=Math.ceil((load('son',0)+30000-Date.now())/1000);
     if(wait>0){btn.parentNode.querySelector('.err').textContent=wait+' saniye sonra tekrar gönderim yapabilirsiniz.';btn.disabled=false;return false}
     const pid=crypto.randomUUID();own.push(pid);
-    await db.collection(col).doc(pid).set({text,at:Date.now(),...(load('begenikapali',false)?{nolike:true}:{}),...(input.photo?{img:input.photo}:{}),...(load('kapali',false)?{closed:true}:{}),...(prof.show&&prof.n?{n:prof.n,b:prof.b,u:prof.u,k:keys&&keys.pub}:{}),...extra});
+    await db.collection(col).doc(pid).set({text,at:Date.now(),...(load('begenikapali',false)?{nolike:true}:{}),...(input.photo?{img:input.photo}:{}),...(load('kapali',false)?{closed:true}:{}),...(prof.n&&!(input.pick&&input.pick.value==='1')?{n:prof.n,b:prof.b,u:prof.u,k:keys&&keys.pub}:{}),...extra});
     input.value='';input.clear&&input.clear();ok=true;save('son',Date.now());
     try{localStorage.setItem('benim',JSON.stringify(own))}catch(e){}
   }catch(e){}
@@ -216,7 +219,7 @@ function card(id,d){
   };
   const opts=(d.opts||[]).map((t,i)=>{const b=el('button',t,'opt');b.onclick=()=>vote(id,i);return {b,t,i}});
   box.append(sum,rows,me,input,btn,err);input.after(extras(input));
-  a.append(el('h2',d.text),...(d.img?[picture(d.img)]:[]),el('small',(d.topic||'Genel')+(who?', '+who+' cevaplasın':'')+', '+when(d.at)),...opts.map(x=>x.b),box);
+  a.append(...(d.to?[el('small','➡️ '+d.to.n+' kişisine soruldu')]:[]),el('h2',d.text),...(d.img?[picture(d.img)]:[]),el('small',(d.topic||'Genel')+(who?', '+who+' cevaplasın':'')+', '+when(d.at)),...opts.map(x=>x.b),box);
   if(d.n)a.prepend(nameBtn(d));
   const lock=el('button','','like');lock.onclick=()=>toggle('questions',id);a.append(lock);
   const ql=el('button','','like');ql.onclick=()=>vote('b:'+id,1);const er=el('div');
@@ -292,6 +295,12 @@ function extras(t){
     catch(e){t.clear();state.textContent='Bu fotoğraf eklenemedi.'}
   };
   bar.append(pick,state);
+  if(t.id!=='ct'){
+    const who=el('div','','seg'), pick_={value:'0'};
+    const opts_=['👤 Adımla','🕶️ Anonim'].map((x,i)=>{const b=el('button',x);b.type='button';b.setAttribute('aria-pressed',i===0);
+      b.onclick=()=>{pick_.value=String(i);opts_.forEach((o,j)=>o.setAttribute('aria-pressed',i===j))};who.append(b);return b});
+    t.pick=pick_;bar.prepend(who);
+  }
   return bar;
 }
 const items_ql=new Map(), items_er=new Map(), EMOJIS=['👍','😂','😍','😮','😢'];
@@ -371,7 +380,7 @@ const requests=()=>friends.filter(f=>f.t===prof.u&&!f.ok&&!(f.k&&blocked.include
 const why=x=>{
   if(own.includes(x.id)||isBlocked(x))return '';
   const name=x.n||'Bir kullanıcı';
-  if(!x.q)return name+' yeni bir soru sordu';
+  if(!x.q)return name+(x.to&&x.to.u===prof.u?' size bir soru sordu':' yeni bir soru sordu');
   if(x.r&&own.includes(x.r))return name+' yorumunuza yanıt yazdı';
   if(own.includes(x.q))return name+' sorunuza yorum yazdı';
   return follows[x.u]?name+' yorum yazdı':'';
@@ -468,6 +477,11 @@ $('seen').onclick=()=>{
   save('gorulen',Object.fromEntries([...qs,...answers].map(x=>[x.id,likeCount(x)])));renderLikes();bell();
 };
 $('nclose').onclick=()=>$('news').close();
+let askTo=null;
+function openAsk(to){
+  askTo=to;$('toline').textContent=to?'➡️ '+to.n+' kişisine soru (herkes görebilir)':'';
+  $('dlg').showModal();
+}
 let prof={};try{prof=JSON.parse(localStorage.getItem('profil'))||{}}catch(e){}
 function nameBtn(d){
   const b=el('button','👤 '+d.n,'like');
@@ -513,13 +527,15 @@ function nameBtn(d){
         fb.disabled=false;
       };
     }
+    $('askbtn').hidden=!d.u||d.u===prof.u;
+    $('askbtn').onclick=()=>{document.querySelectorAll('dialog[open]').forEach(x=>x.close());openAsk({u:d.u,n:d.n})};
     $('view').showModal();
   };
   return b;
 }
-$('profbtn').onclick=()=>{$('pn').value=prof.n||'';$('pb').value=prof.b||'';$('ps').checked=!!prof.show;$('psave').textContent='Kaydet';showMine();$('prof').showModal()};
+$('profbtn').onclick=()=>{$('pn').value=prof.n||'';$('pb').value=prof.b||'';$('psave').textContent='Kaydet';showMine();$('prof').showModal()};
 $('psave').onclick=()=>{
-  prof={n:$('pn').value.trim(),b:$('pb').value.trim(),show:$('ps').checked,u:prof.u||crypto.randomUUID(),p:newPhoto===undefined?prof.p:newPhoto};
+  prof={n:$('pn').value.trim(),b:$('pb').value.trim(),u:prof.u||crypto.randomUUID(),p:newPhoto===undefined?prof.p:newPhoto};
   prof.h=$('ph').value.trim();prof.f=$('pf').value.trim();prof.member=$('pm').checked;
   if(prof.member&&!prof.n){$('psave').textContent='Önce takma ad yaz';return}
   if(db&&keys){
@@ -744,6 +760,8 @@ $('bell').addEventListener('click',drawRequests);
   document.querySelector('.menu').append(tab);
 }
 function showReg(){if(!$('reg').open)$('reg').showModal()}
+$('go').addEventListener('click',()=>{if(!prof.n)showReg()});
+if(load('tanitim',0)&&!prof.n)showReg();
 $('rlater').onclick=()=>$('reg').close();
 $('rsave').onclick=()=>{
   const n=$('rn').value.trim();
@@ -751,8 +769,8 @@ $('rsave').onclick=()=>{
   if(!$('rk').checked){$('re').textContent='Devam etmek için kuralları kabul ediniz.';return}
   prof={...prof,n,u:prof.u||crypto.randomUUID()};save('profil',prof);$('reg').close();
 };
-$('go').addEventListener('click',()=>{if(!prof.n)showReg()});
-if(load('tanitim',0)&&!prof.n)showReg();
+
+
 $('go').onclick=()=>{save('tanitim',1);$('intro').close()};
 if(!load('tanitim',0))$('intro').showModal();
 (async()=>{
@@ -784,7 +802,7 @@ if(!load('tanitim',0))$('intro').showModal();
   db.collection('seen').limit(1000).onSnapshot(s=>{receipts=s.docs.map(d=>({...d.data(),id:d.id}));drawChat()},()=>{});
   db.collection('blocks').limit(1000).onSnapshot(s=>{blocks=s.docs.map(d=>d.data());fill()},()=>{});
   db.collection('messages').orderBy('at','desc').limit(500).onSnapshot(s=>{msgs=s.docs.map(d=>({...d.data(),id:d.id}));drawChat();popup();if($('chat').open&&peer)markRead(peer.k.x);else bell()},()=>{});
-  $('open').onclick=()=>$('dlg').showModal();
+  $('open').onclick=()=>openAsk(null);
   $('close').onclick=()=>$('dlg').close();
   $('addopt').onclick=()=>{
     const box=$('poll');
@@ -798,7 +816,7 @@ if(!load('tanitim',0))$('intro').showModal();
   $('send').onclick=async()=>{
     const opts=[...$('poll').children].map(i=>i.value.trim()).filter(Boolean);
     if(opts.length===1){$('dlg').querySelector('.err').textContent='Anket için en az 2 seçenek yaz.';return}
-    if(await add('questions',$('q'),$('send'),{topic:$('topic').value,who:$('who').value,opts})){
+    if(await add('questions',$('q'),$('send'),{topic:$('topic').value,who:$('who').value,opts,...(askTo?{to:askTo}:{})})){
       $('poll').replaceChildren();$('addopt').textContent='+ Anket ekle';$('addopt').hidden=false;$('dlg').close();
     }
   };
@@ -829,7 +847,7 @@ async function poll(){
       for(const d of res.data||[])cache.set(d.coll+'/'+d.id,d);
     }
     emit();
-  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 10): '+e.message}
+  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 16): '+e.message}
   finally{busy=false}
 }
 const db={collection:coll=>{let max=1000;const c={
@@ -854,13 +872,23 @@ async function start(user){
   const bye=document.createElement('button');bye.textContent='Hesabımı Sil';
   bye.onclick=async()=>{if(!bye.dataset.sure){bye.dataset.sure=1;bye.textContent='Her şey silinecek. Tekrar dokununuz';return}
     const {error}=await sb.rpc('delete_me');if(!error){await sb.auth.signOut({scope:'local'});localStorage.clear();location.reload()}};
-  q('prof').append(out,bye);
+  if(MEMBERSHIP)q('prof').append(out,bye);
 }
+const MEMBERSHIP=true;
+if(!MEMBERSHIP)for(const i of ['lmail','lpass','lin','lup'])q(i).hidden=true;
 const cred=()=>({email:q('lmail').value.trim(),password:q('lpass').value});
 async function go(p){note('');const {data,error}=await p;if(error)return note('Olmadı: '+error.message);if(data.session)start(data.session.user);else note('E-postanıza gelen onay bağlantısına tıklayınız.')}
 q('lin').onclick=()=>go(sb.auth.signInWithPassword(cred()));
 q('lup').onclick=()=>q('lpass').value.length<8?note('Şifre en az 8 karakter olmalıdır.'):go(sb.auth.signUp(cred()));
-sb.auth.getSession().then(({data})=>{if(data.session)start(data.session.user)});
+sb.auth.getSession().then(async({data})=>{
+  if(data.session&&!data.session.user.is_anonymous)return start(data.session.user);
+  if(data.session)await sb.auth.signOut();
+  if(MEMBERSHIP)return;
+  note('Açılıyor…');
+  const res=await sb.auth.signInAnonymously();
+  if(res.error)note('Üyeliksiz giriş kapalı. Supabase ayarında "Allow anonymous sign-ins" seçeneğini açınız. ('+res.error.message+')');
+  else start(res.data.session.user);
+});
 })();
 </script>
 </body>
