@@ -96,6 +96,34 @@ main>h3{margin:20px 0 4px}
 #login input{width:100%;font:inherit;padding:10px;margin-top:8px;border-radius:10px}
 .seg{margin-top:8px}
 .seg button[aria-pressed=true]{outline:3px solid var(--ink)}
+#prof{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+#prof>h2{display:none}
+#prof>button{margin:0 0 6px;padding:4px 12px;font-size:.85rem}
+#prof .hero{display:grid;grid-template-columns:52px 1fr;column-gap:10px;text-align:left;padding:10px;border-radius:16px;margin-bottom:6px;align-items:center}
+#prof .hero>.avatar,#prof .hero>img{width:52px!important;height:52px!important;font-size:1.4rem;margin:0!important;grid-row:span 3}
+#prof .hero h2{font-size:1.05rem;margin:0}
+#prof .hero p,#prof .hero small{font-size:.8rem;line-height:1.3;grid-column:2}
+#prof .stats{grid-column:1/-1;margin-top:8px}
+#prof .stats div{flex-direction:row;justify-content:center;gap:4px;padding:2px;align-items:baseline}
+#prof .stats strong{font-size:.95rem}
+#prof .menu{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px}
+#prof .menu>button{width:auto;margin:0;padding:5px 10px;font-size:.75rem;border-radius:99px}
+#prof .seg button{padding:6px}
+#myq article,#mya article{margin-top:8px;padding:10px 12px}
+#myq article h2{font-size:1rem}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:8px}
+#prof .quick button{margin:0;padding:7px 2px;font-size:.78rem;background:var(--card);color:var(--ink)}
+#prof .quick button[aria-pressed=true]{background:var(--acc);color:#1f1a4d}
+.panel{background:var(--card);border-radius:14px;padding:10px;margin-bottom:8px}
+.pcard{background:var(--card);border-radius:18px;box-shadow:0 4px 18px #1f1a4d18;padding:0 8px 8px;margin-bottom:10px}
+#prof .pcard .hero{background:none;box-shadow:none;margin:0;padding:10px 2px 8px}
+#prof .pcard .quick{margin:0}
+#prof .pcard .quick button{background:var(--bg)}
+#prof .pcard .quick button[aria-pressed=true]{background:var(--acc)}
+.pcard .panel{margin:8px 0 0;padding:8px 2px 0;border-radius:0;border-top:1px solid var(--bg);font-size:.85rem}
+.pcard .panel input,.pcard .panel button{font-size:.85rem;padding:6px 10px}
+.quick{grid-template-columns:1fr 1fr}
+#prof .hero h2::after{content:' ✏️';font-size:.8rem}
 </style>
 </head>
 <body>
@@ -162,7 +190,8 @@ main>h3{margin:20px 0 4px}
 </dialog>
 </main>
 <div id="login" style="position:fixed;inset:0;z-index:50;background:var(--bg);padding:24px 16px;overflow:auto">
-<h2>Fısıltı Panosu</h2><p><small>Sürüm 16</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
+<h2>Fısıltı Panosu</h2><p><small>Sürüm 21</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
+<p><label><input type="checkbox" id="lshow" style="width:auto"> Şifreyi göster</label></p>
 <button id="lin">Giriş Yap</button> <button id="lup">Kayıt Ol</button> <p id="lmsg" role="status"></p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script type="text/plain" id="app">
@@ -385,7 +414,8 @@ const why=x=>{
   if(own.includes(x.q))return name+' sorunuza yorum yazdı';
   return follows[x.u]?name+' yorum yazdı':'';
 };
-const news=()=>[...qs,...answers].filter(x=>x.at>read&&why(x)&&!flagged(x.id)).sort((a,b)=>b.at-a.at);
+const feed=()=>[...qs,...answers].filter(x=>why(x)&&!flagged(x.id)).sort((a,b)=>b.at-a.at);
+const news=()=>feed().filter(x=>x.at>read);
 const myLikes=()=>votes.filter(v=>v.o===1&&own.includes(v.k)&&answers.some(a=>a.id===v.k));
 const likeTotal=()=>votes.filter(v=>{const k=String(v.k);return v.o===1&&(/^[be]:/.test(k)?own.includes(k.slice(2,38)):own.includes(k)&&answers.some(a=>a.id===k))}).length;
 function bell(){
@@ -401,8 +431,8 @@ function bell(){
 
 $('bell').onclick=()=>{
   save('begeni',myLikes().length);
-  const list=news();
-  $('newslist').replaceChildren(...(list.length?list.map(x=>el('div',why(x)+': '+(x.text||'fotoğraf'),'a')):[el('p','Yeni bildirim bulunmamaktadır.')]));
+  const list=feed().slice(0,50), old=read;
+  $('newslist').replaceChildren(...(list.length?list.map(x=>{const d=el('div',(x.at>old?'🔴 YENİ · ':'')+why(x)+': '+(x.text||'fotoğraf'),'a');d.append(el('br'),el('small',when(x.at)));return d}):[el('p','Henüz bildirim bulunmamaktadır.')]));
     read=Date.now();save('okundu',read);bell();$('news').showModal();
 };
 $('nt').onchange=()=>{save('bildirim',$('nt').checked);bell()};
@@ -707,7 +737,12 @@ function drawHero(){
   const stat=(n,t)=>{const d=el('div');d.append(el('strong',String(n)),el('small',t));return d};
   const stats=el('div','','stats');
   stats.append(stat(qs.filter(q=>own.includes(q.id)).length,'Soru'),stat(answers.filter(a=>own.includes(a.id)).length,'Yanıt'),stat(fans.filter(f=>f.t===prof.u).length,'Takipçi'),stat(Object.keys(follows).length,'Takip'));
-  hero.replaceChildren(prof.p?face(prof.p):el('div',(prof.n||'?').charAt(0).toLocaleUpperCase('tr'),'avatar'),el('h2',prof.n||'İsimsiz Üye'),el('p',prof.b||'Kendinizi tanıtmak için bilgilerinizi doldurunuz.'),...(prof.h?[el('small','🎯 '+prof.h)]:[]),stats);
+  const menuBtn=t=>[...document.querySelectorAll('.menu button')].find(b=>b.textContent===t);
+  const go_=[()=>document.querySelector('.seg button').click(),()=>document.querySelectorAll('.seg button')[1].click(),
+    ()=>menuBtn('Takipçilerim').click(),()=>menuBtn('Takip Ettiklerim').click()];
+  [...stats.children].forEach((d,i)=>{d.setAttribute('role','button');d.tabIndex=0;d.style.cursor='pointer';d.onclick=go_[i];d.onkeydown=e=>{if(e.key==='Enter')go_[i]()}});
+  menuBtn('Takipçilerim').hidden=menuBtn('Takip Ettiklerim').hidden=true;
+  hero.replaceChildren(prof.p?face(prof.p):el('div',(prof.n||'?').charAt(0).toLocaleUpperCase('tr'),'avatar'),el('h2',prof.n||'İsimsiz Üye'),el('p',prof.b||'Kendinizi tanıtmak için bilgilerinizi doldurunuz.'),...(prof.h||prof.f?[el('small',[prof.h&&'🎯 '+prof.h,prof.f&&'⭐ '+prof.f].filter(Boolean).join('  '))]:[]),stats);
 }
 $('profbtn').addEventListener('click',drawHero);
 $('psave').addEventListener('click',drawHero);
@@ -771,6 +806,27 @@ $('rsave').onclick=()=>{
 };
 
 
+{
+  const pageOf=n=>document.querySelector('dialog.page[aria-label="'+n+'"]');
+  const info=pageOf('Bilgilerim ve İlgi Alanlarım'), fr=pageOf('Arkadaşlarım'), menu_=document.querySelector('.menu');
+  const pInfo=el('div','','panel'), pFr=el('div','','panel'), row=el('div','','quick');
+  pInfo.append(...[...info.children].slice(2));
+  const frList=fr.lastElementChild;pFr.append(frList);
+  const frTab=[...menu_.children].find(b=>b.textContent.includes('Arkadaşlarım'));
+  const bi=el('button','✏️ Bilgilerim'), bf=el('button','🤝 Arkadaşlarım'), bm=el('button','✉️ Mesajlarım');
+  const show=(panel)=>{const open=panel&&panel.hidden;
+    for(const [x,b] of [[pInfo,bi],[pFr,bf]]){x.hidden=!(open&&x===panel);b.setAttribute('aria-pressed',!x.hidden)}};
+  bi.onclick=()=>show(pInfo);
+  bf.onclick=()=>{if(pFr.hidden){frTab.click();fr.close()}show(pFr)};
+  bm.onclick=()=>$('inbox').click();
+  row.append(bf,bm);
+  const card=el('div','','pcard'), h_=document.querySelector('#prof .hero');h_.before(card);card.append(h_,row,pInfo,pFr);
+  const top_=document.querySelector('#prof .hero');top_.setAttribute('role','button');top_.tabIndex=0;top_.style.cursor='pointer';
+  top_.onclick=e=>{if(e.target.closest('.stats'))return;if(pInfo.hidden)$('psave').textContent='Kaydet';show(pInfo)};
+  top_.onkeydown=e=>{if(e.key==='Enter')top_.click()};
+  $('psave').addEventListener('click',()=>{if($('psave').textContent==='Kaydedildi')show(null)});menu_.hidden=true;show(null);
+  $('profbtn').addEventListener('click',()=>show(null));
+}
 $('go').onclick=()=>{save('tanitim',1);$('intro').close()};
 if(!load('tanitim',0))$('intro').showModal();
 (async()=>{
@@ -847,7 +903,7 @@ async function poll(){
       for(const d of res.data||[])cache.set(d.coll+'/'+d.id,d);
     }
     emit();
-  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 16): '+e.message}
+  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 21): '+e.message}
   finally{busy=false}
 }
 const db={collection:coll=>{let max=1000;const c={
@@ -877,9 +933,31 @@ async function start(user){
 const MEMBERSHIP=true;
 if(!MEMBERSHIP)for(const i of ['lmail','lpass','lin','lup'])q(i).hidden=true;
 const cred=()=>({email:q('lmail').value.trim(),password:q('lpass').value});
-async function go(p){note('');const {data,error}=await p;if(error)return note('Olmadı: '+error.message);if(data.session)start(data.session.user);else note('E-postanıza gelen onay bağlantısına tıklayınız.')}
-q('lin').onclick=()=>go(sb.auth.signInWithPassword(cred()));
-q('lup').onclick=()=>q('lpass').value.length<8?note('Şifre en az 8 karakter olmalıdır.'):go(sb.auth.signUp(cred()));
+const TR=[[/invalid login/i,'E-posta veya şifre hatalı. Hesabınız yoksa “Kayıt Ol” düğmesine basınız.'],
+  [/already registered/i,'Bu e-posta zaten kayıtlı. “Giriş Yap” düğmesine basınız.'],
+  [/failed to fetch|network/i,'Sunucuya ulaşılamadı. İnternetinizi kontrol ediniz ve sayfayı dosyadan değil, site adresinden açınız.'],
+  [/not confirmed/i,'E-postanız henüz onaylanmamış. Gelen kutunuzu kontrol ediniz.'],
+  [/rate limit|security purposes/i,'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyiniz.'],
+  [/invalid.*email|validate email|email.*invalid/i,'E-posta adresi geçersiz.'],
+  [/signups not allowed|disabled/i,'Yeni kayıt şu anda kapalı.']];
+const explain=m=>(TR.find(x=>x[0].test(m))||[0,'İşlem yapılamadı: '+m])[1];
+async function go(signup){
+  const c=cred();
+  if(!/^\S+@\S+\.\S+$/.test(c.email))return note('Geçerli bir e-posta adresi yazınız.');
+  if(!c.password)return note('Şifrenizi yazınız.');
+  if(signup&&c.password.length<8)return note('Şifre en az 8 karakter olmalıdır.');
+  q('lin').disabled=q('lup').disabled=true;note('Lütfen bekleyiniz…');
+  try{
+    const {data,error}=await(signup?sb.auth.signUp(c):sb.auth.signInWithPassword(c));
+    if(error)note(explain(error.message));
+    else if(data.session){note('');await start(data.session.user)}
+    else note('E-postanıza gelen onay bağlantısına tıklayınız.');
+  }catch(e){note(explain(e.message))}
+  if(q('lin'))q('lin').disabled=q('lup').disabled=false;
+}
+q('lin').onclick=()=>go(false);
+q('lup').onclick=()=>go(true);
+q('lshow').onchange=()=>q('lpass').type=q('lshow').checked?'text':'password';
 sb.auth.getSession().then(async({data})=>{
   if(data.session&&!data.session.user.is_anonymous)return start(data.session.user);
   if(data.session)await sb.auth.signOut();
