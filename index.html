@@ -1,0 +1,104 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Fısıltı Panosu</title>
+<style>
+:root{--bg:#e9e7f6;--card:#fff;--ink:#1f1a4d;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#15122e;--card:#221e45;--ink:#eeecff}}
+*{box-sizing:border-box}
+body{margin:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+h1{background:linear-gradient(135deg,#1f1a4d,#4b3fa8);color:#fff;border-radius:20px;padding:16px;font-size:1.6rem}
+article,section{background:var(--card);border-radius:16px;padding:14px;margin-top:10px;overflow-wrap:anywhere}
+input,textarea{width:100%;font:inherit;padding:8px;margin-top:8px;border-radius:10px}
+input[type=checkbox]{width:auto}
+button{font:inherit;border:0;border-radius:99px;padding:7px 14px;margin:8px 6px 0 0;background:#ffd84a;color:#1f1a4d}
+.a{border-left:4px solid #ffd84a;padding-left:8px;margin-top:10px}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>Fısıltı Panosu</h1><p id="msg" role="status"></p>
+<section id="auth"><input id="mail" type="email" placeholder="E-posta" autocomplete="email">
+<input id="pass" type="password" placeholder="Şifre (en az 8 karakter)" autocomplete="current-password">
+<button id="in">Giriş Yap</button><button id="up">Kayıt Ol</button><button id="forgot">Şifremi Unuttum</button>
+<p><small>Gizlilik: E-posta adresiniz giriş için saklanır. Anonim paylaşımlarda adınız diğer kullanıcılara gösterilmez. Proje yöneticisi veritabanındaki paylaşımları, özel mesajları ve yazarlarını görebilir.</small></p></section>
+<section id="nameBox" hidden><input id="name" maxlength="20" placeholder="Takma ad"><button id="nameSave">Devam Et</button></section>
+<div id="app" hidden>
+<button id="tabQ">Sorular</button><button id="tabM">Mesajlar</button><button id="out">Çıkış</button><button id="bye">Hesabımı Sil</button>
+<section id="ask"><textarea id="q" maxlength="500" placeholder="Sorunuzu yazınız…"></textarea>
+<label><input type="checkbox" id="show"> Takma adımla paylaş</label><br><button id="send">Soru Sor</button></section>
+<div id="list"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_='https://nrklrcsnwhwstvgtxfxi.supabase.co', KEY='sb_publishable_O5noUomeJ2onoIrzZDZ-hg_vmsZHTko';
+const $=i=>document.getElementById(i);
+const el=(t,x,c)=>{const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e};
+const btn=(t,f)=>{const b=el('button',t);b.onclick=async()=>{b.disabled=true;await f(b);b.disabled=false};return b};
+let db, me, view='q', peer=null;
+const say=t=>$('msg').textContent=t||'';
+async function run(p){const {data,error}=await p;say(error?'İşlem yapılamadı: '+error.message:'');return error?null:(data??true)}
+function box(label,f){const w=el('div'),t=el('textarea');t.maxLength=500;t.placeholder=label;
+  w.append(t,btn('Gönder',async()=>{const v=t.value.trim();if(v&&await f(v)){t.value='';draw()}}));return w}
+async function drawFeed(){
+  const d=await run(db.from('feed').select('*').order('id',{ascending:false}).limit(300));if(!d)return;
+  const item=(p,e)=>{
+    e.append(el('small',p.name||'Anonim'),el('div',p.body));
+    e.append(p.mine?btn('Sil',async()=>{if(await run(db.from('posts').delete().eq('id',p.id)))draw()})
+      :btn('Şikâyet Et',async b=>{if(await run(db.from('reports').insert({post_id:p.id})))b.textContent='Şikâyet edildi'}));
+    return e};
+  return d.filter(p=>!p.parent).map(q=>{
+    const a=item(q,el('article'));
+    for(const x of d.filter(x=>x.parent===q.id).reverse())a.append(item(x,el('div','','a')));
+    a.append(box('Yanıtınız…',v=>run(db.from('posts').insert({parent:q.id,body:v,anon:!$('show').checked}))));
+    return a});
+}
+async function drawMessages(){
+  const [p,m,b]=await Promise.all([run(db.from('profiles').select('*').order('name')),
+    run(db.from('messages').select('*').order('id').limit(500)),run(db.from('blocks').select('*'))]);
+  if(!p||!m||!b)return;
+  const off=new Set(b.map(x=>x.blocked));
+  if(!peer)return p.filter(u=>u.id!==me.id).map(u=>{
+    const n=m.filter(x=>x.sender===u.id&&!x.read_at&&!off.has(u.id)).length;
+    return btn(u.name+(n?' ('+n+' yeni)':''),()=>{peer=u;return draw()})});
+  if(m.some(x=>x.sender===peer.id&&!x.read_at))
+    await run(db.from('messages').update({read_at:new Date().toISOString()}).eq('sender',peer.id).is('read_at',null));
+  const a=el('article');a.append(btn('← Geri',()=>{peer=null;return draw()}),el('h3',peer.name));
+  for(const x of m.filter(x=>x.sender===peer.id||x.recipient===peer.id)){
+    const own=x.sender===me.id, r=el('div',(own?'Siz: ':peer.name+': ')+x.body,'a');
+    if(own)r.append(el('br'),el('small',x.read_at?'✓✓ Görüldü':'✓ Gönderildi'),btn('Sil',async()=>{if(await run(db.from('messages').delete().eq('id',x.id)))draw()}));
+    a.append(r)}
+  const blocked=off.has(peer.id);
+  a.append(box('Mesajınız…',v=>run(db.from('messages').insert({recipient:peer.id,body:v}))),
+    btn(blocked?'Engeli Kaldır':'Engelle',async()=>{if(await run(blocked?db.from('blocks').delete().eq('blocked',peer.id):db.from('blocks').insert({blocked:peer.id})))draw()}));
+  return [a];
+}
+let turn=0;
+async function draw(){
+  const now=++turn;$('ask').hidden=view!=='q';
+  const items=await (view==='q'?drawFeed():drawMessages());
+  if(items&&now===turn)$('list').replaceChildren(...items);
+}
+async function enter(user){
+  me=user;$('auth').hidden=!!me;$('app').hidden=true;$('nameBox').hidden=true;$('list').replaceChildren();peer=null;
+  if(!me)return;
+  const d=await run(db.from('profiles').select('id').eq('id',me.id));if(!d)return;
+  if(!d.length){$('nameBox').hidden=false;return}
+  $('app').hidden=false;draw();
+}
+if(URL_.startsWith('https://')){
+  db=supabase.createClient(URL_,KEY);
+  const cred=()=>({email:$('mail').value.trim(),password:$('pass').value});
+  $('in').onclick=()=>run(db.auth.signInWithPassword(cred()));
+  $('up').onclick=async()=>{if($('pass').value.length<8)return say('Şifre en az 8 karakter olmalıdır.');
+    const d=await run(db.auth.signUp(cred()));if(d&&!d.session)say('E-postanıza gelen onay bağlantısına tıklayınız.')};
+  $('out').onclick=()=>run(db.auth.signOut());
+  $('forgot').onclick=async()=>{const m=$('mail').value.trim();if(!m)return say('Önce e-posta adresinizi yazınız.');
+    if(await run(db.auth.resetPasswordForEmail(m,{redirectTo:location.href.split('#')[0]})))say('Şifre yenileme bağlantısı gönderildi.')};
+  $('bye').onclick=async b=>{const t=$('bye');if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Her şey silinecek. Tekrar dokununuz';return}
+    if(await run(db.rpc('delete_me'))){await db.auth.signOut({scope:'local'});location.reload()}};
+  db.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY')setTimeout(async()=>{const p=prompt('Yeni şifreniz (en az 8 karakter)');if(p&&p.length>=8){if(await run(db.auth.updateUser({password:p})))say('Şifreniz değiştirildi.')}})});
+  $('nameSave').onclick=async()=>{if(await run(db.from('profiles').insert({id:me.id,name:$('name').value.trim()})))enter(me)};
+  $('send').onclick=async()=>{const v=$('q').value.trim();if(v&&await run(db.from('posts').insert({body:v,anon:!$('show').checked}))){$('q').value='';draw()}};
+  $('tabQ').onclick=()=>{view='q';draw()};$('tabM').onclick=()=>{view='m';peer=null;draw()};
+  let last;
+  db.auth.onAuthStateChange((_,s)=>{const id=s?.user?.id||null;if(id!==last){last=id;setTimeout(()=>enter(s?.user||null))}});
+  setInterval(()=>{if(me&&!$('app').hidden&&!document.activeElement.matches('textarea')&&![...document.querySelectorAll('#list textarea')].some(t=>t.value))draw()},8000);
+}else say('Kurulum bekleniyor: proje adresi ve anahtar girilmemiş.');
+</script></body></html>
