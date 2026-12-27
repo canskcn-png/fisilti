@@ -1,0 +1,50 @@
+<!doctype html><html lang="tr" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate"><title>Fısıltı Yönetici</title>
+<style>body{font:16px/1.5 system-ui;margin:0;padding:14px;background:#e9e7f6;color:#1f1a4d}h1{background:#2b2266;color:#fff;border-radius:18px;padding:16px;font-size:1.4rem}article{background:#fff;border-radius:14px;padding:12px;margin-top:10px;overflow-wrap:anywhere}input{width:100%;box-sizing:border-box;font:inherit;padding:10px;margin-top:8px;border-radius:10px}button{font:inherit;border:0;border-radius:99px;padding:8px 14px;margin:8px 6px 0 0;background:#ffd84a;color:#1f1a4d}img{max-width:100%}[hidden]{display:none}</style></head><body>
+<h1>🛡️ Fısıltı Yönetici</h1><p id="msg"></p>
+<div id="login"><input id="m" type="email" placeholder="E-posta"><input id="p" type="password" placeholder="Şifre"><button id="in">Giriş Yap</button></div>
+<div id="panel" hidden><button id="ref">Yenile</button><button id="out">Çıkış</button><div id="list"></div><h2>Bildirilen mesajlar</h2><div id="msgs"></div><h2>Tüm mesajlar (son 500)</h2><div id="all"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://udmfzeylxnwmowxtwfcb.supabase.co','sb_publishable_pBKNwY4dtVkHanTkZ0G_fA_fslz9Ahk',{auth:{storageKey:'yonetici'}});
+const $=i=>document.getElementById(i), el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};
+const say=t=>$('msg').textContent=t||'';
+async function load(){
+  const {data,error}=await sb.rpc('admin_reports');
+  if(error){$('panel').hidden=true;$('login').hidden=false;return say(error.message==='yetkisiz'?'Bu hesap yönetici değil.':'Hata: '+error.message)}
+  $('login').hidden=true;$('panel').hidden=false;loadMsgs();loadAll();say(data.length?data.length+' şikâyet edilen kayıt':'Şikâyet yok.');
+  $('list').replaceChildren(...data.map(x=>{
+    const a=el('article'), d=x.data||{};
+    a.append(el('strong',({questions:'Soru',answers:'Yorum',members:'Üye profili'}[x.coll]||'Sohbet kişisi veya silinmiş kayıt')+' · '+x.n+' şikâyet'),el('div',[d.n,d.text,d.b].filter(Boolean).join(' · ')));
+    const src=String(d.img||(x.coll==='members'&&d.p)||'');
+    if(src.startsWith('data:image/')){const i=el('img');i.src=src;a.append(i)}
+    for(const [act,label] of [['delete','Sil'],['ban','Hesabı Engelle'],['keep','Şikâyeti Kapat']]){
+      const b=el('button',label);b.onclick=async()=>{
+        if(act!=='keep'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Onaylayın: '+label;return}
+        const r=await sb.rpc('admin_action',{target:x.p,act});if(r.error)say('Hata: '+r.error.message);else load()};
+      a.append(b)}
+    return a}));
+}
+$('in').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('m').value.trim(),password:$('p').value});if(error)say('Giriş yapılamadı: '+error.message);else load()};
+$('ref').onclick=load;$('out').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()};
+async function loadAll(){
+  const {data,error}=await sb.rpc('admin_all_messages');
+  if(error)return $('all').replaceChildren(el('p','Alınamadı: '+error.message));
+  $('all').replaceChildren(...(data.length?data.map(r=>{
+    const a=el('article');a.append(el('strong',r.data.kimden+' → '+r.data.kime),el('div',(r.data.metin||'')+(r.data.foto?' [fotoğraf]':'')),el('small',new Date(r.at).toLocaleString('tr-TR')));
+    return a}):[el('p','Mesaj yok.')]));
+}
+async function loadMsgs(){
+  const {data,error}=await sb.rpc('admin_messages');
+  if(error)return $('msgs').replaceChildren(el('p','Alınamadı: '+error.message));
+  $('msgs').replaceChildren(...(data.length?data.map(x=>{
+    const a=el('article');a.append(el('strong',(x.sender||'?')+' → '+(x.reporter||'?')),el('div',x.content));
+    if(String(x.img).startsWith('data:image/')){const i=el('img');i.src=x.img;a.append(i)}
+    for(const [act,label] of [['ban','Göndereni Engelle'],['keep','Kapat']]){
+      const b=el('button',label);b.onclick=async()=>{
+        if(act==='ban'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Onaylayın: '+label;return}
+        const r=await sb.rpc('admin_message_action',{target:x.id,act});if(r.error)say('Hata: '+r.error.message);else loadMsgs()};
+      a.append(b)}
+    return a}):[el('p','Bildirilen mesaj yok.')]));
+}
+sb.auth.getSession().then(({data})=>{if(data.session)load()});
+</script></body></html>
