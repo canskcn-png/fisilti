@@ -162,6 +162,40 @@ nav button{font-size:.62rem!important}
 #chat input[type=file]{font-size:.75rem;padding:4px}
 #list article>.who{font-weight:700;margin:0 0 6px}
 #list article h2{background:var(--bg);border-radius:4px 18px 18px 18px;padding:10px 14px;font-weight:500}
+#prof .pcard{padding:0 0 8px;overflow:hidden}
+#prof .pcard .hero{background:linear-gradient(135deg,#1f1a4d,#5b47c4);color:#fff;padding:14px 12px 10px;grid-template-columns:64px 1fr;column-gap:12px}
+#prof .hero>.avatar,#prof .hero>img{width:64px!important;height:64px!important;border:3px solid #fff;box-shadow:0 4px 12px #0004}
+#prof .hero h2{font-size:1.25rem}
+#prof .hero h2::after{content:' ✏️ Düzenle';font-size:.68rem;font-weight:400;border:1px solid #fff8;border-radius:99px;padding:2px 8px;margin-left:8px;white-space:nowrap}
+#prof .hero small{color:#e4e0ff}
+#prof .hero .stats div{background:#ffffff26;color:#fff;flex-direction:column;align-items:center;gap:0;padding:4px}
+#prof .hero .stats small{color:#e4e0ff}
+#prof .hero .stats strong{font-size:1.1rem}
+#prof .pcard .quick,.pcard .panel{margin:8px 8px 0!important}
+#login>*{max-width:420px;margin-left:auto;margin-right:auto}
+.lhead{text-align:center;background:linear-gradient(135deg,#1f1a4d,#5b47c4);color:#fff;border-radius:24px;padding:22px 14px}
+.lhead div{font-size:2.6rem}.lhead h2{margin:4px 0}.lhead p{margin:0;opacity:.85;font-size:.9rem}
+.lcard{background:var(--card);border-radius:20px;padding:14px;margin-top:14px;box-shadow:0 6px 24px #1f1a4d22}
+#login .ltabs{display:flex;gap:6px;background:var(--bg);border-radius:99px;padding:4px;margin-bottom:6px}
+#login .ltabs button{flex:1;margin:0;background:none;color:var(--ink)}
+#login .ltabs button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+#login #lin,#login #lup{width:100%;padding:12px;font-weight:700}
+#login [hidden]{display:none!important}
+#lmsg{text-align:center;margin-top:8px}
+#login>p{text-align:center;opacity:.6;margin-top:10px}
+#login{background:linear-gradient(180deg,#2b2266 0,#2b2266 180px,var(--bg) 420px)!important}
+.lhead{background:none;padding:6px 8px}
+.lhead div:first-child{width:76px;height:76px;margin:auto;display:grid;place-items:center;background:#ffffff1f;border-radius:24px}
+.lhead .feats{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px;font-size:.75rem}
+.lhead .feats span{background:#ffffff1f;border-radius:99px;padding:4px 10px}
+.lcard{animation:up .4s ease}
+@keyframes up{from{opacity:0;transform:translateY(16px)}}
+.meter{height:6px;background:var(--bg);border-radius:99px;margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;transition:width .25s}
+#login .lcard small{display:block;font-size:.75rem;opacity:.75}
+#login .lcard input:focus{outline:3px solid #ffd84a}
+#login.wait .lcard{display:none}
+#msg:empty{display:none}
 </style>
 </head>
 <body>
@@ -228,7 +262,7 @@ nav button{font-size:.62rem!important}
 </dialog>
 </main>
 <div id="login" style="position:fixed;inset:0;z-index:50;background:var(--bg);padding:24px 16px;overflow:auto">
-<h2>Fısıltı Panosu</h2><p><small>Sürüm 29</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
+<h2>Fısıltı Panosu</h2><p><small>Sürüm 34</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
 <p><label><input type="checkbox" id="lshow" style="width:auto"> Şifreyi göster</label></p>
 <button id="lin">Giriş Yap</button> <button id="lup">Kayıt Ol</button> <p id="lmsg" role="status"></p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -496,6 +530,7 @@ function popup(){
   for(const i of [...dm,...(load('acikmesaj',false)?posts:[])]){
     if((!i.dm&&i.at<started)||shown.has(i.id))continue;
     shown.add(i.id);
+    if(i.dm&&swReg&&Notification.permission==='granted')swReg.showNotification('Fısıltı Panosu',{body:i.t,tag:String(i.id),vibrate:[200]}).catch(()=>{});
     const box=el('div','🔔 '+i.t);
     box.setAttribute('role','status');
     box.style.cssText='position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:20;background:#ffd84a;color:#1f1a4d;padding:12px;border-radius:12px;font-weight:700';
@@ -566,7 +601,7 @@ function openAsk(to){
 }
 let watched=load0('sorutakip');
 function load0(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return {}}}
-let knownDm=null;
+let knownDm=null, swReg=null;
 let prof={};try{prof=JSON.parse(localStorage.getItem('profil'))||{}}catch(e){}
 function nameBtn(d){
   const b=el('button','👤 '+d.n,'like');
@@ -931,6 +966,19 @@ for(const id of ['news','likebox']){
   head_.append($('cback'),$('cname'),$('cblock'),$('crep'));foot.append(ct,$('csend'));
   ct.rows=1;$('chat').append(head_,$('clog'),$('cerr'),foot,bar);
 }
+{
+  const nb=el('button','📲 Mesaj bildirimlerini aç'), ok='Notification' in window&&'serviceWorker' in navigator;
+  nb.style.width='100%';
+  const reg=async()=>{try{await navigator.serviceWorker.register('sw.js');swReg=await navigator.serviceWorker.ready;nb.hidden=true}catch(e){nb.textContent='Bildirim açılamadı: sw.js dosyasını yükleyiniz'}};
+  if(ok&&Notification.permission==='granted')reg();
+  nb.onclick=async()=>{
+    if(!ok){nb.textContent='Bu tarayıcı desteklemiyor, Chrome ile açınız';return}
+    if(await Notification.requestPermission()==='granted')reg();
+    else nb.textContent='İzin verilmedi. Chrome site ayarlarından bildirime izin veriniz';
+  };
+  $('search').before(nb);
+}
+$('list').before($('msg'));
 $('go').onclick=()=>{save('tanitim',1);$('intro').close()};
 if(!load('tanitim',0))$('intro').showModal();
 (async()=>{
@@ -984,6 +1032,7 @@ if(!load('tanitim',0))$('intro').showModal();
 </script>
 <script>
 (()=>{
+if(!window.supabase){document.getElementById('lmsg').textContent='Bağlantı kurulamadı. İnterneti kontrol edip sayfayı yenileyiniz.';return}
 const sb=supabase.createClient('https://udmfzeylxnwmowxtwfcb.supabase.co','sb_publishable_pBKNwY4dtVkHanTkZ0G_fA_fslz9Ahk');
 const q=i=>document.getElementById(i), note=t=>q('lmsg').textContent=t;
 const cache=new Map(), subs=[];
@@ -1007,7 +1056,7 @@ async function poll(){
       for(const d of res.data||[])cache.set(d.coll+'/'+d.id,d);
     }
     emit();
-  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 29): '+e.message}
+  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 34): '+e.message}
   finally{busy=false}
 }
 const db={collection:coll=>{let max=1000;const c={
@@ -1017,7 +1066,7 @@ const db={collection:coll=>{let max=1000;const c={
     set:async data=>{const {error}=await sb.from('docs').upsert({coll,id,data});if(error)throw error;cache.set(coll+'/'+id,{coll,id,data});emit()},
     delete:async()=>{const {data,error}=await sb.from('docs').delete().eq('coll',coll).eq('id',id).select('id');if(error)throw error;if(data.length){cache.delete(coll+'/'+id);emit()}}
   })};return c}};
-let started=false, isNew=false;
+let started=false, isNew=false, pendingName='';
 async function start(user){
   if(started)return;started=true;
   if(localStorage.getItem('uid')!==user.id){Object.keys(localStorage).filter(k=>!k.startsWith('sb-')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('uid',user.id)}
@@ -1029,6 +1078,7 @@ async function start(user){
   const mem=await sb.from('docs').select('coll,id,data').eq('coll','members').eq('id',user.id);
   const me=mem.data&&mem.data.find(d=>d.coll==='members'&&d.id===user.id);
   if(me){for(const k of ['n','b','h','f','p'])if(me.data[k]&&!lp[k])lp[k]=me.data[k];lp.member=true}
+  if(isNew&&pendingName&&!lp.n)lp.n=pendingName;
   localStorage.setItem('profil',JSON.stringify(lp));
   for(const k of ['tanitim','anahtar','sorutakip','takip'])if(md[k])localStorage.setItem(k,JSON.stringify(md[k]));
   let sent='', posted=false;
@@ -1044,6 +1094,10 @@ async function start(user){
   if(!isNew)localStorage.setItem('tanitim','1');
   window.claude={use:async()=>db};
   q('login').remove();
+  setTimeout(()=>{
+    const o=q('open');if(!o||!o.disabled)return;
+    const b=document.createElement('button');b.textContent='🔄 Sorular gelmedi, yeniden dene';b.style.width='100%';b.onclick=()=>location.reload();q('msg').after(b);
+  },12000);
   const sc=document.createElement('script');sc.textContent=q('app').textContent;document.body.append(sc);
   // yenileyince ayni ekranda kal
   const OPEN={prof:'profbtn',members:'membersbtn',chats:'inbox',news:'bell',likebox:'likes'};
@@ -1092,6 +1146,11 @@ async function go(signup){
   if(!/^\S+@\S+\.\S+$/.test(c.email))return note('Geçerli bir e-posta adresi yazınız.');
   if(!c.password)return note('Şifrenizi yazınız.');
   if(signup&&c.password.length<8)return note('Şifre en az 8 karakter olmalıdır.');
+  if(signup){
+    if(c.password!==q('lpass2').value)return note('Şifreler aynı değil.');
+    pendingName=q('lname').value.trim();
+    if(pendingName.length<2)return note('En az 2 harfli bir takma ad yazınız.');
+  }
   q('lin').disabled=q('lup').disabled=true;note('Lütfen bekleyiniz…');
   try{
     isNew=signup;
@@ -1102,10 +1161,43 @@ async function go(signup){
   }catch(e){note(explain(e.message))}
   if(q('lin'))q('lin').disabled=q('lup').disabled=false;
 }
+{
+  const box=q('login'), card=document.createElement('div'), head=document.createElement('div'), tabs=document.createElement('div');
+  card.className='lcard';head.className='lhead';tabs.className='ltabs';
+  head.innerHTML='<div>🤫</div><h2>Fısıltı Panosu</h2><p>Sor, cevapla, istersen anonim kal.</p>';
+  const mk=(id,type,ph,max)=>{const i=document.createElement('input');i.id=id;i.type=type;i.placeholder=ph;if(max)i.maxLength=max;i.setAttribute('aria-label',ph);return i};
+  const nameI=mk('lname','text','Takma ad (sonradan değişmez)',20), pass2=mk('lpass2','password','Şifre (tekrar)');
+  const ver=box.querySelector('small').parentNode, h=box.querySelector('h2'), show=q('lshow').closest('p');
+  h.remove();
+  const tabBtns=['Giriş Yap','Kayıt Ol'].map((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>mode(i);tabs.append(b);return b});
+  const mode=i=>{tabBtns.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));nameI.hidden=pass2.hidden=!i;q('lin').hidden=!!i;q('lup').hidden=!i;note('')};
+  q('lup').textContent='Hesap Oluştur';
+  card.append(tabs,q('lmail'),q('lpass'),pass2,nameI,show,q('lin'),q('lup'),q('lmsg'));
+  box.append(head,card,ver);
+  const meter=document.createElement('div'), mtxt=document.createElement('small'), feats=document.createElement('div');
+  meter.className='meter';meter.innerHTML='<i></i>';
+  feats.className='feats';
+  for(const t of ['🕶️ Anonim soru','💬 Özel mesaj','🛡️ Engelle ve şikâyet et']){const f=document.createElement('span');f.textContent=t;feats.append(f)}
+  head.append(feats);q('lpass').after(meter,mtxt);
+  q('lmail').autocomplete='email';
+  const check=()=>{const p=q('lpass').value, up=!q('lup').hidden;
+    const n=(p.length>=8)+(p.length>=12)+/\d/.test(p)+/[^A-Za-z0-9]|[A-ZÇĞİÖŞÜ]/.test(p);
+    meter.hidden=mtxt.hidden=!up||!p;
+    meter.firstChild.style.cssText='width:'+Math.max(1,n)*25+'%;background:'+['#e03131','#e03131','#f08c00','#66a80f','#2b8a3e'][n];
+    mtxt.textContent=p.length<8?'En az 8 karakter gerekli':['','Zayıf','Orta','İyi','Güçlü'][n]+' şifre'+(pass2.value?(pass2.value===p?' · ✓ eşleşiyor':' · ✗ eşleşmiyor'):'')};
+  for(const i of [q('lpass'),pass2])i.addEventListener('input',check);
+  for(const b of tabBtns)b.addEventListener('click',check);
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')(q('lup').hidden?q('lin'):q('lup')).click()});
+  mode(0);check();
+}
 q('lin').onclick=()=>go(false);
 q('lup').onclick=()=>go(true);
-q('lshow').onchange=()=>q('lpass').type=q('lshow').checked?'text':'password';
+q('lshow').onchange=()=>{for(const i of ['lpass','lpass2'])q(i).type=q('lshow').checked?'text':'password'};
+q('login').classList.add('wait');note('Açılıyor…');
+const showForm=()=>{const l=q('login');if(l&&l.classList.contains('wait')){l.classList.remove('wait');note('')}};
+setTimeout(showForm,6000);
 sb.auth.getSession().then(async({data})=>{
+  if(!data.session||data.session.user.is_anonymous)showForm();
   if(data.session&&!data.session.user.is_anonymous)return start(data.session.user);
   if(data.session)await sb.auth.signOut();
   if(MEMBERSHIP)return;
