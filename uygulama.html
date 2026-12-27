@@ -126,6 +126,8 @@ main>h3{margin:20px 0 4px}
 #prof .hero h2::after{content:' ✏️';font-size:.8rem}
 header h1{flex:1}
 header .like{font-size:.85rem}
+dialog.tabpage[open]{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:calc(68px + env(safe-area-inset-bottom,0px))!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:auto!important;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 14px!important}
+nav{z-index:1000}
 </style>
 </head>
 <body>
@@ -192,7 +194,7 @@ header .like{font-size:.85rem}
 </dialog>
 </main>
 <div id="login" style="position:fixed;inset:0;z-index:50;background:var(--bg);padding:24px 16px;overflow:auto">
-<h2>Fısıltı Panosu</h2><p><small>Sürüm 22</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
+<h2>Fısıltı Panosu</h2><p><small>Sürüm 26</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
 <p><label><input type="checkbox" id="lshow" style="width:auto"> Şifreyi göster</label></p>
 <button id="lin">Giriş Yap</button> <button id="lup">Kayıt Ol</button> <p id="lmsg" role="status"></p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -499,7 +501,7 @@ function renderLikes(){
     if(x.q)d.append(el('small','Soru: '+(q?q.text||'fotoğraf':'eski bir soru')),el('br'));
     d.append(el('small',x.q?'♥ '+count(x.id,1):reactions(x.id)));
     if(fresh){d.style.cssText='background:#ffd84a;color:#1f1a4d;border-color:#d9480f;border-radius:8px;padding:8px;cursor:pointer'}
-    d.onclick=()=>{save('gorulen',{...load('gorulen',{}),[x.id]:likeCount(x)});renderLikes();bell()};
+    d.onclick=()=>{save('gorulen',{...load('gorulen',{}),[x.id]:likeCount(x)});renderLikes();bell();openPost(x)};d.style.cursor='pointer';
     return {d,fresh};
   }).sort((a,b)=>b.fresh-a.fresh);
   $('likelist').replaceChildren(...(list.length?list.map(i=>i.d):[el('p','Henüz beğeni bulunmamaktadır.')]));
@@ -574,7 +576,7 @@ function nameBtn(d){
 }
 $('profbtn').onclick=()=>{$('pn').value=prof.n||'';$('pb').value=prof.b||'';$('psave').textContent='Kaydet';showMine();$('prof').showModal()};
 $('psave').onclick=()=>{
-  prof={n:$('pn').value.trim(),b:$('pb').value.trim(),u:prof.u||crypto.randomUUID(),p:newPhoto===undefined?prof.p:newPhoto};
+  prof={n:prof.n||$('pn').value.trim(),b:$('pb').value.trim(),u:prof.u||crypto.randomUUID(),p:newPhoto===undefined?prof.p:newPhoto};
   prof.h=$('ph').value.trim();prof.f=$('pf').value.trim();prof.member=$('pm').checked;
   if(prof.member&&!prof.n){$('psave').textContent='Önce takma ad yaz';return}
   if(db&&keys){
@@ -862,6 +864,17 @@ function openPost(x){
   target.scrollIntoView({block:'center'});target.style.outline='3px solid #ffb000';
   setTimeout(()=>target.style.outline='',3000);
 }
+$('rlater').hidden=true;$('reg').addEventListener('cancel',e=>e.preventDefault());
+const lockName=()=>{const i=$('pn');if(prof.n)i.value=prof.n;i.readOnly=!!prof.n;i.style.opacity=prof.n?.6:1;i.title=prof.n?'Takma ad değiştirilemez':''};
+$('profbtn').addEventListener('click',lockName);
+$('psave').addEventListener('click',lockName);
+document.querySelector('#prof .hero').addEventListener('click',lockName);
+{
+  let z=10;
+  const tabs=[$('prof'),...document.querySelectorAll('dialog.page'),$('members'),$('chat')].filter((d,i,a)=>d.id!=='reg'&&a.indexOf(d)===i);
+  for(const d of tabs){d.classList.add('tabpage');d.showModal=function(){this.style.zIndex=++z;if(!this.open)this.show()}}
+  document.querySelector('nav').addEventListener('click',()=>tabs.forEach(d=>{if(d.open)d.close()}),true);
+}
 $('go').onclick=()=>{save('tanitim',1);$('intro').close()};
 if(!load('tanitim',0))$('intro').showModal();
 (async()=>{
@@ -938,7 +951,7 @@ async function poll(){
       for(const d of res.data||[])cache.set(d.coll+'/'+d.id,d);
     }
     emit();
-  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 22): '+e.message}
+  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 26): '+e.message}
   finally{busy=false}
 }
 const db={collection:coll=>{let max=1000;const c={
@@ -948,7 +961,7 @@ const db={collection:coll=>{let max=1000;const c={
     set:async data=>{const {error}=await sb.from('docs').upsert({coll,id,data});if(error)throw error;cache.set(coll+'/'+id,{coll,id,data});emit()},
     delete:async()=>{const {data,error}=await sb.from('docs').delete().eq('coll',coll).eq('id',id).select('id');if(error)throw error;if(data.length){cache.delete(coll+'/'+id);emit()}}
   })};return c}};
-let started=false;
+let started=false, isNew=false;
 async function start(user){
   if(started)return;started=true;
   if(localStorage.getItem('uid')!==user.id){Object.keys(localStorage).filter(k=>!k.startsWith('sb-')).forEach(k=>localStorage.removeItem(k));localStorage.setItem('uid',user.id)}
@@ -972,9 +985,28 @@ async function start(user){
     const {error}=await sb.auth.updateUser({data:o});if(!error)sent=j;
   }
   setInterval(sync,3000);
+  if(!isNew)localStorage.setItem('tanitim','1');
   window.claude={use:async()=>db};
   q('login').remove();
   const sc=document.createElement('script');sc.textContent=q('app').textContent;document.body.append(sc);
+  // yenileyince ayni ekranda kal
+  const OPEN={prof:'profbtn',members:'membersbtn',chats:'inbox',news:'bell',likebox:'likes'};
+  let saved=null;try{saved=JSON.parse(sessionStorage.getItem('ekran'))}catch(e){}
+  const remember=()=>{try{sessionStorage.setItem('ekran',JSON.stringify({
+    s:Object.keys(OPEN).find(i=>q(i).open)||null, chat:q('chat').open?peer:null, y:scrollY,
+    cards:[...cards].filter(([,c])=>c.a.querySelector('details').open).map(([i])=>i)}))}catch(e){}};
+  let tries=0;
+  const restore=()=>{
+    if(q('open').disabled&&tries++<40)return setTimeout(restore,250);
+    if(saved){
+      for(const i of saved.cards||[]){const c=cards.get(i);if(c)c.a.querySelector('details').open=true}
+      if(saved.s)q(OPEN[saved.s]).click();
+      if(saved.chat)openChat(saved.chat.k,saved.chat.n);
+      scrollTo(0,saved.y||0);
+    }
+    setInterval(remember,500);addEventListener('pagehide',remember);
+  };
+  restore();
   setInterval(poll,6000);
   const out=document.createElement('button');out.textContent='Çıkış Yap';out.onclick=async()=>{await sb.auth.signOut();location.reload()};
   const bye=document.createElement('button');bye.textContent='Hesabımı Sil';
@@ -1005,6 +1037,7 @@ async function go(signup){
   if(signup&&c.password.length<8)return note('Şifre en az 8 karakter olmalıdır.');
   q('lin').disabled=q('lup').disabled=true;note('Lütfen bekleyiniz…');
   try{
+    isNew=signup;
     const {data,error}=await(signup?sb.auth.signUp(c):sb.auth.signInWithPassword(c));
     if(error)note(explain(error.message));
     else if(data.session){note('');await start(data.session.user)}
