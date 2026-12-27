@@ -2,6 +2,8 @@
 <html lang="tr" translate="no">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2b2266">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fısıltı Panosu</title>
@@ -262,7 +264,7 @@ nav button{font-size:.62rem!important}
 </dialog>
 </main>
 <div id="login" style="position:fixed;inset:0;z-index:50;background:var(--bg);padding:24px 16px;overflow:auto">
-<h2>Fısıltı Panosu</h2><p><small>Sürüm 34</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
+<h2>Fısıltı Panosu</h2><p><small>Sürüm 37</small></p><input id="lmail" type="email" placeholder="E-posta"><input id="lpass" type="password" placeholder="Şifre (en az 8 karakter)">
 <p><label><input type="checkbox" id="lshow" style="width:auto"> Şifreyi göster</label></p>
 <button id="lin">Giriş Yap</button> <button id="lup">Kayıt Ol</button> <p id="lmsg" role="status"></p></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -1056,7 +1058,7 @@ async function poll(){
       for(const d of res.data||[])cache.set(d.coll+'/'+d.id,d);
     }
     emit();
-  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 34): '+e.message}
+  }catch(e){const m=q('msg');if(m)m.textContent='Hata (sürüm 37): '+e.message}
   finally{busy=false}
 }
 const db={collection:coll=>{let max=1000;const c={
@@ -1190,6 +1192,7 @@ async function go(signup){
   card.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')(q('lup').hidden?q('lin'):q('lup')).click()});
   mode(0);check();
 }
+if('serviceWorker' in navigator&&navigator.serviceWorker.register)navigator.serviceWorker.register('sw.js')?.catch?.(()=>{});
 q('lin').onclick=()=>go(false);
 q('lup').onclick=()=>go(true);
 q('lshow').onchange=()=>{for(const i of ['lpass','lpass2'])q(i).type=q('lshow').checked?'text':'password'};
